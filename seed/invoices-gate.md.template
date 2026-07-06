@@ -1,0 +1,122 @@
+# Invoices-Gate
+
+**This file is yours.** `rasa.module.invoices` ships the portable invoice
+spine (`.claude/invoices-rules.md` + the deferred `/invoice` skills), but it
+deliberately does not decide the things that vary per project:
+
+1. **Numbering scheme** — how invoice numbers are formatted,
+2. **Tax rules** — the rate(s) and how tax is derived,
+3. **Payment terms** — the default net terms that set the due date,
+4. **Currency** — the project's default, and
+5. **Aging buckets** — the day ranges the aging report groups by.
+
+This file is where you define all five. The spine reads it; the aging report
+buckets by it. Every value below ships as an honest default — replace it with
+your project's real rules. Running on the defaults is a smell, not a
+destination.
+
+> **This is NOT where money moves.** This module is a tracker. Actually
+> collecting or paying, and syncing to QuickBooks / Xero / Stripe / a bank,
+> is **Connections (SA-031)** — which does not exist yet. There is
+> deliberately no deploy/charge/sync command in this seam. Do not add one.
+
+---
+
+## Numbering scheme (EDIT THIS)
+
+```
+# How the printed `number` field is formatted. The module's internal `id`
+# is always INV-NNN; `number` is what appears on the actual invoice.
+NUMBER_PREFIX="INV-"          # e.g. "INV-", "2026-", "AR-"
+NUMBER_SEQUENCE="0001"        # zero-padded start; increments per invoice
+NUMBER_RESET="never"          # never | yearly | monthly
+```
+
+## Tax rules (EDIT THIS)
+
+```
+# The `tax` field records a number; these rules say how you derive it.
+# The module never computes an amount for you — this is documentation of
+# your project's convention so the recorded numbers stay consistent.
+TAX_MODE="none"               # none | flat | per-line
+TAX_RATE="0.0"                # e.g. 0.20 for 20% VAT; ignored when none
+TAX_NOTE=""                   # e.g. "reverse-charge EU B2B; 0-rate exports"
+```
+
+## Payment terms (EDIT THIS)
+
+```
+# Default terms set `due_date` from `issued_date`.
+DEFAULT_TERMS="net-30"        # due-on-receipt | net-15 | net-30 | net-60
+# Per-account overrides, if any, go here as comments:
+#   @acct-acme: net-45
+```
+
+## Currency (EDIT THIS)
+
+```
+DEFAULT_CURRENCY="USD"        # ISO 4217 code; per-invoice override allowed
+```
+
+## Aging buckets (EDIT THIS)
+
+```
+# Day ranges (past due_date) the aging report groups outstanding balances
+# into. The default 30/60/90 suits most businesses; tune to your terms.
+AGING_BUCKETS="current, 1-30, 31-60, 61-90, 90+"
+```
+
+---
+
+## Examples — delete the ones you don't need
+
+> Pick the block that matches your business, paste it above, and tune it.
+
+### Trades / services (net-30, sales tax)
+
+```markdown
+NUMBER_PREFIX="INV-"
+NUMBER_RESET="yearly"
+TAX_MODE="flat"
+TAX_RATE="0.0825"        # 8.25% sales tax
+DEFAULT_TERMS="net-30"
+DEFAULT_CURRENCY="USD"
+AGING_BUCKETS="current, 1-30, 31-60, 61-90, 90+"
+```
+
+### EU B2B (VAT, reverse-charge)
+
+```markdown
+NUMBER_PREFIX="2026-"
+NUMBER_RESET="yearly"
+TAX_MODE="per-line"
+TAX_RATE="0.20"          # 20% VAT, overridable per line
+TAX_NOTE="reverse-charge for EU-VAT-registered B2B; 0-rate exports"
+DEFAULT_TERMS="net-14"
+DEFAULT_CURRENCY="EUR"
+AGING_BUCKETS="current, 1-30, 31-60, 60+"
+```
+
+### Consulting retainer (due-on-receipt, no tax)
+
+```markdown
+NUMBER_PREFIX="AR-"
+NUMBER_RESET="never"
+TAX_MODE="none"
+DEFAULT_TERMS="due-on-receipt"
+DEFAULT_CURRENCY="USD"
+AGING_BUCKETS="current, 1-15, 16-30, 30+"
+```
+
+---
+
+## Note on co-mounted modules
+
+- If `rasa.module.contracts` is mounted, an invoice's `bills_for` can point
+  at a contract id — the terms on that contract are the authority for this
+  invoice's `DEFAULT_TERMS`, present-if-mounted.
+- If `rasa.module.field-log` is mounted, `bills_for` can list the visit ids
+  the invoice bills for.
+- Every sibling business-ops module joins on the same `@acct-<slug>` handle
+  (see `.claude/invoices-rules.md` → the shared spine). Do not seed a
+  competing accounts registry here.

@@ -1,0 +1,45 @@
+# Invoices — {{PROJECT}}
+
+> This file is yours (project-owned). It is the live invoice register —
+> receivable and payable both, distinguished by `direction`. When the skills
+> land, `/invoice` appends and updates entries here and `/aging` reads it;
+> until then, edit it by hand. Format reference: `.claude/invoices-rules.md`.
+> Rules that shape the numbers (numbering, tax, terms, currency, aging
+> buckets) live in `.claude/invoices-gate.md`.
+>
+> **This is a record, not a payment rail.** Marking an invoice `paid` records
+> that money moved somewhere else; it does not move it. The money rail is
+> Connections (SA-031), which does not exist yet.
+
+Outstanding balance = `amount − paid_amount`. That is the number the aging
+report sums. `INV-NNN` is monotonic and never reused. Dates are absolute.
+Never delete an invoice — `void` it.
+
+| id | account | dir | number | counterparty | issued | due | amount | cur | tax | status | bills_for | paid_date | paid_amt | notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| INV-001 | @acct-acme | receivable | INV-0001 | Acme Corp | {{TODAY}} | {{TODAY}} | 4200.00 | USD | 0.00 | sent | contract:CON-012 | | 0.00 | (example) Q3 retainer — net-30 |
+| INV-002 | @acct-globex | payable | GLX-5567 | Globex Supplies | {{TODAY}} | {{TODAY}} | 890.50 | USD | 71.24 | received | | | 0.00 | (example) materials, 8.25% tax |
+
+<!--
+Delete the two example rows above once you file your first real invoice.
+
+Column legend:
+  id          INV-NNN, monotonic, never reused
+  account     @acct-<slug> — the join key (shared spine); do not invent an
+              accounts registry here
+  dir         receivable (they owe you) | payable (you owe them)
+  number      the printed invoice number, per invoices-gate numbering scheme
+  counterparty  display label for the other party
+  issued/due  absolute dates (YYYY-MM-DD); due drives aging
+  amount      recorded, never computed (pricing is out of scope)
+  cur         ISO currency code
+  tax         recorded tax portion; tax RULES live in invoices-gate
+  status      draft | sent | received | partial | overdue | paid | void
+  bills_for   soft ref: contract:CON-NNN | visit:V-NNN[,...] | freeform
+  paid_date   absolute; set when marked paid
+  paid_amt    enables partial; outstanding = amount − paid_amt
+  notes       freeform
+
+A table is one rendering; per-invoice frontmatter blocks are equally valid.
+Whatever you pick, keep the register readable top-to-bottom by a person.
+-->
